@@ -1,0 +1,135 @@
+1) db set up
+===============
+
+createdb-18 payments_db   #as root 'mac' user
+
+psql -d payments_db -U mac    #use mypassword
+GRANT ALL PRIVILEGES ON DATABASE payments_db TO myuser;
+ALTER DATABASE payments_db OWNER TO myuser;
+
+psql -d payments_db -U myuser
+create schema payments AUTHORIZATION myuser;
+
+SET search_path TO payments, public;
+ALTER DATABASE payments_db SET search_path TO payments;
+
+CREATE TYPE transaction_status AS ENUM ('PENDING', 'SUCCESS', 'FAILED', 'REFUNDED');
+CREATE TYPE currency_type AS ENUM ('USD', 'EUR', 'GBP');
+
+CREATE TABLE merchants (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) UNIQUE NOT NULL,
+    api_key VARCHAR(255) UNIQUE NOT NULL,  -- For authenticating merchant requests
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE transactions (
+    id SERIAL PRIMARY KEY,
+    merchant_id INTEGER NOT NULL REFERENCES merchants(id) ON DELETE CASCADE,
+    amount DECIMAL(10, 2) NOT NULL,  -- e.g., 100.00
+    currency currency_type NOT NULL DEFAULT 'USD',
+    card_last4 VARCHAR(4),  -- Last 4 digits of card for reference (do NOT store full card in prod)
+    status transaction_status NOT NULL DEFAULT 'PENDING',
+    response_message TEXT,  -- e.g., error details from gateway
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_transactions_merchant_id ON transactions(merchant_id);
+CREATE INDEX idx_transactions_status ON transactions(status);
+
+CREATE OR REPLACE FUNCTION update_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+   NEW.updated_at = CURRENT_TIMESTAMP;
+   RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trigger_update_transactions
+BEFORE UPDATE ON transactions
+FOR EACH ROW
+EXECUTE FUNCTION update_updated_at();
+
+INSERT INTO merchants (name, email, api_key) VALUES ('Test Merchant', 'test@merchant.com', 'api-key-12345');
+
+
+2) graphiql queries   http://localhost:8080/graphiql.html
+====================
+
+mutation ProcessPayment {
+  processPayment(input: {
+    merchantApiKey: "api-key-12345"
+    amount: 99.99
+    currency: USD
+    cardNumber: "4532015112830366"
+    cardExpiry: "12/25"
+    cvv: "123"
+  }) {
+    transactionId
+    status
+    message
+  }
+}
+
+query GetMerchant {
+  getMerchant(id: "1") {
+    id
+    name
+    email
+    apiKey
+    createdAt
+  }
+}
+
+query GetTransaction {
+  getTransaction(id: "2") {
+    id
+    merchantId
+    amount
+    currency
+    cardLast4
+    status
+    responseMessage
+    createdAt
+    updatedAt
+  }
+}
+
+query ListMerchantTransactions {
+  listTransactionsForMerchant(merchantApiKey: "api-key-12345") {
+    id
+    merchantId
+    amount
+    currency
+    cardLast4
+    status
+    responseMessage
+    createdAt
+    updatedAt
+  }
+}
+
+3) About graphiql.html
+========================
+
+Browser
+  ↓
+esm.sh CDN (serves React, GraphiQL modules)
+  ↓
+Import Map (resolves module names to URLs)
+  ↓
+GraphiQL Component (React app)
+  ↓
+Fetcher (sends GraphQL queries via HTTP)
+  ↓
+Spring Boot App (/graphql endpoint)
+  ↓
+Database
+
+✅ No build step - No webpack, npm install, or bundling needed
+✅ Single file - Everything in one HTML file
+✅ CDN-powered - Fast, cached downloads
+✅ Modern - Uses native ES modules (ESM)
+It is great for embedded GraphQL playgrounds in a Spring Boot app

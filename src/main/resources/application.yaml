@@ -1,0 +1,21 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/payments_db  # Update host/port/db if needed
+    username: myuser  # e.g., postgres
+    password: mypassword
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate  # Use 'create' for first run if you want auto-schema, but prefer manual
+    show-sql: true
+  graphql:
+    graphiql:
+      enabled: false  # Enables GraphiQL UI at /graphiql for testing
+
+logging:
+  level:
+    org.springframework.graphql: DEBUG
+    org.example: DEBUG

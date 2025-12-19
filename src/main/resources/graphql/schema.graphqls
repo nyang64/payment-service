@@ -1,0 +1,57 @@
+enum TransactionStatus {
+    PENDING
+    SUCCESS
+    FAILED
+    REFUNDED
+}
+
+enum Currency {
+    USD
+    EUR
+    GBP
+}
+
+type Merchant {
+    id: ID!
+    name: String!
+    email: String!
+    apiKey: String!  # Note: In real apps, don't expose API keys in queries
+    createdAt: String!
+}
+
+type Transaction {
+    id: ID!
+    merchantId: Int!
+    amount: Float!
+    currency: Currency!
+    cardLast4: String
+    status: TransactionStatus!
+    responseMessage: String
+    createdAt: String!
+    updatedAt: String!
+}
+
+input PaymentInput {
+    merchantApiKey: String!  # For auth
+    amount: Float!
+    currency: Currency = USD
+    cardNumber: String!  # Full card for demo only (simulate processing)
+    cardExpiry: String!  # MM/YY
+    cvv: String!  # For demo only (do NOT store)
+}
+
+type ProcessPaymentResponse {
+    transactionId: ID!
+    status: TransactionStatus!
+    message: String
+}
+
+type Query {
+    getMerchant(id: ID!): Merchant
+    getTransaction(id: ID!): Transaction
+    listTransactionsForMerchant(merchantApiKey: String!): [Transaction]
+}
+
+type Mutation {
+    processPayment(input: PaymentInput!): ProcessPaymentResponse
+}
