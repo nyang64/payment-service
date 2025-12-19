@@ -182,7 +182,7 @@ docker build -t payment-service:latest .
 
 # Run container
 docker run -p 8080:8080 \
-  -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5432/payments_db \
+  -e SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/payments_db \
   -e SPRING_DATASOURCE_USERNAME=myuser \
   -e SPRING_DATASOURCE_PASSWORD=mypassword \
   payment-service:latest
